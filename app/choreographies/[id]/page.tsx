@@ -28,12 +28,14 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
   await connection();
   const supabase = await createClient();
   // RLS returns only the signed-in user's choreography, so another user's id is a 404.
-  const { data: choreography } = await supabase
+  const { data: choreography, error } = await supabase
     .from("choreographies")
     .select("id, title, dancers, scenes (id, name, sort_order)")
     .eq("id", id)
     .order("sort_order", { referencedTable: "scenes" })
     .maybeSingle();
+  // A database failure goes to the error page instead of looking like a missing choreography.
+  if (error) throw error;
   if (!choreography || !isDancerList(choreography.dancers)) notFound();
 
   // The shown scene is the `scene` search param; a missing or unknown id falls back to the first scene.

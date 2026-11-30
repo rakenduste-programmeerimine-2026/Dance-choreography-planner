@@ -33,13 +33,15 @@ function positionPoints(positions: unknown): { x: number; y: number }[] {
   return values.filter(isPoint);
 }
 
-export async function addDancer(choreographyId: unknown, sceneId: unknown): Promise<SaveResult> {
-  if (!isUuid(choreographyId) || !isUuid(sceneId)) return FAILED;
+export async function addDancer(choreographyId: unknown, sceneId: unknown, dancerId: unknown): Promise<SaveResult> {
+  if (!isUuid(choreographyId) || !isUuid(sceneId) || !isUuid(dancerId)) return FAILED;
   const supabase = await signedInClient();
   if (!supabase) return { ok: false, error: "Palun logi sisse" };
 
   const dancers = await loadDancers(supabase, choreographyId);
   if (!dancers) return FAILED;
+  // A retry of an add whose response was lost: the dancer is already there.
+  if (dancers.some((d) => d.id === dancerId)) return { ok: true };
   if (dancers.length >= MAX_DANCERS) return { ok: false, error: `Tantsijaid saab olla kuni ${MAX_DANCERS}` };
 
   // The free slot is taken from the shown scene and then used in every scene.
@@ -51,7 +53,7 @@ export async function addDancer(choreographyId: unknown, sceneId: unknown): Prom
     .maybeSingle();
   if (!scene) return FAILED;
 
-  const dancer: Dancer = { id: crypto.randomUUID(), label: nextLabel(dancers), gender: "naine" };
+  const dancer: Dancer = { id: dancerId, label: nextLabel(dancers), gender: "naine" };
   const slot = firstFreeSlot(positionPoints(scene.positions));
   const { error } = await supabase.rpc("add_dancer", {
     p_choreography_id: choreographyId,
