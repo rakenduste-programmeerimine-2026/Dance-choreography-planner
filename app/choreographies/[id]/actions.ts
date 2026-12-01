@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/choreography-input";
 import { firstFreeSlot, isDancer, isDancerList, labelError, MAX_DANCERS, nextLabel, type Dancer } from "@/lib/dancers";
+import { isPositions, movePosition } from "@/lib/positions";
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
@@ -97,6 +98,25 @@ export async function deleteDancer(choreographyId: unknown, dancerId: unknown): 
     p_dancer_id: dancerId,
   });
   if (error) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+// Sends one dancer's new spot, not the whole scene, so a stale client can never overwrite waypoints
+// or dancers that changed elsewhere.
+export async function moveDancer(sceneId: unknown, dancerId: unknown, x: unknown, y: unknown): Promise<SaveResult> {
+  if (!isUuid(sceneId) || !isUuid(dancerId) || typeof x !== "number" || typeof y !== "number") return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  // RLS returns only scenes of the caller's choreographies.
+  const { data: scene } = await supabase.from("scenes").select("positions").eq("id", sceneId).maybeSingle();
+  if (!scene || !isPositions(scene.positions)) return FAILED;
+  const next = movePosition(scene.positions, dancerId, { x, y });
+  if (!next) return FAILED;
+
+  const { data, error } = await supabase.from("scenes").update({ positions: next }).eq("id", sceneId).select("id");
+  if (error || data.length === 0) return FAILED;
   refresh();
   return { ok: true };
 }

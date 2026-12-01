@@ -105,6 +105,10 @@ Never commit `.env.local`, `supabase/.env` or any secret value. `.env.example` h
 
 Each title in the list opens `/choreographies/[id]`. Its dancer panel adds a dancer (next unused number as label, gender `naine`, at the first free slot of a 6×5 grid in the shown scene, at the same spot in every scene; disabled at 30), edits the label (1–3 characters, unique ignoring case, saved on blur or Enter) and the gender, and deletes a dancer from every scene after a `confirm()`. Add and delete go through `add_dancer` and `delete_dancer`, so every scene changes or none. The page shows "Salvestatud", "Salvestan…" or "Salvestamine ebaõnnestus" with "Proovi uuesti", which resends the failed change. Dancer edits are blocked while a save runs or has failed, so a failed change is never hidden by a later one. The shown scene is the `scene` search param (`/choreographies/[id]?scene=<scene id>`), falling back to the first scene. Gender colors are the theme colors `mees` (`blue-600`) and `naine` (`pink-500`) in `app/globals.css`, used as `bg-mees`, `fill-naine` and so on. The dancer type guards are in `lib/dancers.ts`.
 
+### Stage
+
+The page shows the stage above the dancer panel, for the shown scene: an SVG with the stage's aspect ratio, "Publik" along the bottom edge, meter labels on the top and left edges (every 1 m up to 20 m wide, every 5 m beyond), a `slate-50` background and a 1 m `slate-300` grid. The "Ruudustik" checkbox hides the grid; it is on by default and not saved. Dots use the gender colors with a white label and thin dark outline, and a selected dot gets a dark ring. Dots drag with pointer events (mouse and touch), are clamped to the stage and save on pointer up through `moveDancer`, which sends only that dancer's new spot so waypoints and other dancers are never overwritten. The stage has its own save state ("Salvestatud", "Salvestan…", "Salvestamine ebaõnnestus" with "Proovi uuesti"), and dragging is blocked while a save runs or has failed. Position type guards and helpers are in `lib/positions.ts`.
+
 ### Scripts
 
 | Script | What it runs |
@@ -148,7 +152,7 @@ npm run test:e2e
 npx supabase gen types typescript --local > lib/supabase/database.types.ts
 ```
 
-Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql`, 53 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 5 tests for the choreography input guards (`lib/choreography-input.test.ts`) pass. More results will be listed here as more tests land.
+Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql`, 53 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 22 tests pass, including the position guards and moves in `lib/positions.test.ts`. More results will be listed here as more tests land.
 
 ## Team
 
