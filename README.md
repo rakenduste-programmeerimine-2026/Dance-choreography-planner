@@ -121,6 +121,10 @@ The scene panel above the stage lists the scenes in order. "Vali" links to `?sce
 
 In every scene after the first, the stage draws each dancer's path from their spot in the previous scene (a thin, semi-transparent line in the gender color, built with `buildPath`); the first scene shows no paths, and a dancer who does not move has no path. Click or tap a path to add a waypoint on it, in path order (`insertWaypoint` in `lib/paths.ts` snaps the new point to the nearest spot on the drawn curve, so the path stays close to where it was). Selecting a dancer shows that dancer's waypoints as handles: drag one to move it, or select it and press "Kustuta punkt" or the Delete key to remove it. A path takes at most 20 waypoints. Each edit saves on pointer up through `saveWaypoints`, which replaces one dancer's waypoint list in one scene and refuses the first scene. Moving a dancer keeps their waypoints, and the path follows the dot. Edits use the stage's save state and are blocked while a save runs or has failed.
 
+### Playback
+
+The "Esita" button in the editor opens `/choreographies/[id]/play`, which shows the whole choreography as an animation: dots only, with no paths or editing handles, and the grid off by default (the "Ruudustik" toggle is not saved). "Esita" starts, "Paus" pauses and "Jätka" resumes from the same moment; after the last scene it stops, and "Esita uuesti" starts over from the chosen scene. The "Alusta stseenist" dropdown picks the starting scene, and changing it stops playback at that scene. There is no scrubber and no music sync. The timeline is `frameAt` (a 1 s hold at each scene, then the transition over the scene's `transition_seconds`), the paths are built once with `buildScenePaths`, and `spotsAt` gives each dancer's position at a frame, moving at constant speed along the path and arriving exactly when the transition ends. The animation runs on `requestAnimationFrame`, and a long gap between frames (a hidden tab) is capped so playback continues instead of jumping ahead. The stage drawing is shared with the editor in `app/choreographies/[id]/stage-frame.tsx`.
+
 ### Scripts
 
 | Script | What it runs |
@@ -164,7 +168,7 @@ npm run test:e2e
 npx supabase gen types typescript --local > lib/supabase/database.types.ts
 ```
 
-Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 55 tests pass, including the position guards, moves and waypoint replacement in `lib/positions.test.ts`, the scene name and id-list guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline, waypoint insertion in path order). More results will be listed here as more tests land.
+Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 58 tests pass, including the position guards, moves and waypoint replacement in `lib/positions.test.ts`, the scene name and id-list guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline, waypoint insertion in path order, the playback positions: every dancer on their next spot when each transition ends, stay-put). More results will be listed here as more tests land.
 
 ## Team
 
