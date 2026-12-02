@@ -1,5 +1,5 @@
 // Pure path and timing math, kept free of React and the DOM so Vitest can test it.
-import { MAX_WAYPOINTS, type Point } from "./positions";
+import { MAX_WAYPOINTS, type Point, type Positions } from "./positions";
 
 export const DUPLICATE_EPSILON = 1e-9;
 export const HOLD_SECONDS = 1;
@@ -164,4 +164,27 @@ export function frameAt(transitions: number[], start: number, elapsed: number): 
     time -= duration;
   }
   return { from: lastScene, to: lastScene, t: 0 };
+}
+
+// Built once per scene list, not per frame: paths[i] holds each dancer's path into scene i. Scene 0 has none.
+export function buildScenePaths(scenes: Positions[]): Map<string, Path>[] {
+  return scenes.map((scene, i) => {
+    const paths = new Map<string, Path>();
+    if (i === 0) return paths;
+    for (const [id, next] of Object.entries(scene)) {
+      const previous = scenes[i - 1][id];
+      if (previous) paths.set(id, buildPath(previous, next.waypoints, next));
+    }
+    return paths;
+  });
+}
+
+// Where every dancer is at a timeline frame: standing in scene `to` while holding, on their path while moving.
+export function spotsAt(scenes: Positions[], paths: Map<string, Path>[], frame: Frame): Map<string, Point> {
+  const spots = new Map<string, Point>();
+  for (const [id, position] of Object.entries(scenes[frame.to])) {
+    const path = frame.from === frame.to ? undefined : paths[frame.to].get(id);
+    spots.set(id, path ? pointAt(path, frame.t) : { x: position.x, y: position.y });
+  }
+  return spots;
 }

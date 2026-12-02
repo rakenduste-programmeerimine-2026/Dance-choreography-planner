@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Point } from "./positions";
-import { buildPath, curveAt, dedupePoints, frameAt, HOLD_SECONDS, insertWaypoint, nearestOnPath, pointAt, samplePath, timelineDuration } from "./paths";
+import type { Point, Positions } from "./positions";
+import { buildPath, buildScenePaths, curveAt, dedupePoints, frameAt, HOLD_SECONDS, insertWaypoint, nearestOnPath, pointAt, samplePath, spotsAt, timelineDuration } from "./paths";
 
 const p = (x: number, y: number): Point => ({ x, y });
 const dist = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -170,5 +170,43 @@ describe("samplePath", () => {
     const points = samplePath(buildPath(from, [p(0.5, 0.1)], p(0.9, 0.5)));
     expect(dist(points[0], from)).toBeLessThan(1e-9);
     expect(dist(points[points.length - 1], p(0.9, 0.5))).toBeLessThan(1e-9);
+  });
+});
+
+describe("playback spots", () => {
+  const at = (x: number, y: number, waypoints: Point[] = []) => ({ x, y, waypoints });
+  const scenes: Positions[] = [
+    { a: at(0.1, 0.1), b: at(0.5, 0.5) },
+    { a: at(0.9, 0.1, [p(0.5, 0.6)]), b: at(0.5, 0.5) },
+    { a: at(0.9, 0.9), b: at(0.2, 0.8) },
+  ];
+  const transitions = [4, 2, 3];
+  const paths = buildScenePaths(scenes);
+  const spots = (start: number, elapsed: number) => spotsAt(scenes, paths, frameAt(transitions, start, elapsed));
+  const same = (a: Point | undefined, b: Point) => expect(a && dist(a, b)).toBeLessThan(1e-9);
+
+  it("stands in the start scene while holding", () => {
+    same(spots(0, 0).get("a"), p(0.1, 0.1));
+    same(spots(0, 0.9).get("b"), p(0.5, 0.5));
+    same(spots(1, 0).get("a"), p(0.9, 0.1));
+  });
+
+  it("every dancer is exactly on their next spot when each transition ends", () => {
+    // Transition into scene 1 ends at 1 + 2 = 3 s; into scene 2 at 3 + 1 + 3 = 7 s.
+    for (const [elapsed, scene] of [[3, 1], [7, 2]] as const) {
+      for (const [id, position] of Object.entries(scenes[scene])) same(spots(0, elapsed).get(id), p(position.x, position.y));
+    }
+    for (const [id, position] of Object.entries(scenes[2])) {
+      same(spots(0, timelineDuration(transitions, 0)).get(id), p(position.x, position.y));
+      same(spots(0, 1000).get(id), p(position.x, position.y));
+    }
+  });
+
+  it("moves along the path in between, and a dancer who does not move stays put", () => {
+    // Halfway through the transition into scene 1: 1 s hold + 1 s of 2 s.
+    const middle = spots(0, 2);
+    expect(dist(middle.get("a")!, p(0.1, 0.1))).toBeGreaterThan(0.1);
+    expect(dist(middle.get("a")!, p(0.9, 0.1))).toBeGreaterThan(0.1);
+    same(middle.get("b"), p(0.5, 0.5));
   });
 });
