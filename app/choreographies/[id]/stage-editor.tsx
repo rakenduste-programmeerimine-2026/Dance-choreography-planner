@@ -6,6 +6,7 @@ import { buildPath, insertWaypoint, samplePath } from "@/lib/paths";
 import { clampUnit, MAX_WAYPOINTS, movePosition, setWaypoints, type Point, type Positions } from "@/lib/positions";
 import { moveDancer, saveWaypoints, type SaveResult } from "./actions";
 import { SaveStatus, type SaveState } from "./save-status";
+import { DotShape, MARGIN, STAGE_W, StageFrame, stageHeight } from "./stage-frame";
 
 type Props = {
   sceneId: string;
@@ -17,10 +18,6 @@ type Props = {
   previousPositions: Positions | null;
 };
 
-// The drawing is in fixed units, so dot size and text stay the same on any stage size; only the aspect ratio follows the stage.
-const STAGE_W = 1000;
-const MARGIN = { left: 36, top: 24, right: 12, bottom: 44 };
-const DOT_R = 18;
 const WAYPOINT_R = 8;
 // Finger jitter on a tap is a few pixels; below this the gesture is a selection, not a move.
 const DRAG_THRESHOLD_PX = 4;
@@ -48,9 +45,7 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
   const [grid, setGrid] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const stageH = (STAGE_W * depthM) / widthM;
-  const perMeter = STAGE_W / widthM;
-  const labelStep = widthM <= 20 ? 1 : 5;
+  const stageH = stageHeight(widthM, depthM);
   const locked = state !== "saved";
 
   function save(next: Positions, send: () => Promise<SaveResult>) {
@@ -170,8 +165,6 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
     [dancers, previous, shown, stageH],
   );
 
-  const xs = Array.from({ length: Math.floor(widthM) + 1 }, (_, i) => i);
-  const ys = Array.from({ length: Math.floor(depthM) + 1 }, (_, i) => i);
   const selectedDancer = dancers.find((d) => d.id === selected);
 
   return (
@@ -199,37 +192,16 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
       {limitHit && limitHit === selected && (shown[limitHit]?.waypoints.length ?? 0) >= MAX_WAYPOINTS && (
         <p className="text-sm text-slate-600">Teel võib olla kuni {MAX_WAYPOINTS} punkti</p>
       )}
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${MARGIN.left + STAGE_W + MARGIN.right} ${MARGIN.top + stageH + MARGIN.bottom}`}
-        role="img"
-        aria-label="Lava ülalt vaadatuna"
-        className="w-full select-none"
+      <StageFrame
+        widthM={widthM}
+        depthM={depthM}
+        grid={grid}
+        svgRef={svgRef}
         onPointerDown={() => {
           setSelected(null);
           setSelectedWaypoint(null);
         }}
       >
-        <rect x={MARGIN.left} y={MARGIN.top} width={STAGE_W} height={stageH} className="fill-slate-50 stroke-slate-400" />
-        {grid && (
-          <g data-testid="grid" className="stroke-slate-300">
-            {xs.map((m) => (
-              <line key={`v${m}`} x1={MARGIN.left + m * perMeter} x2={MARGIN.left + m * perMeter} y1={MARGIN.top} y2={MARGIN.top + stageH} />
-            ))}
-            {ys.map((m) => (
-              <line key={`h${m}`} x1={MARGIN.left} x2={MARGIN.left + STAGE_W} y1={MARGIN.top + m * perMeter} y2={MARGIN.top + m * perMeter} />
-            ))}
-          </g>
-        )}
-        <g className="fill-slate-600 text-[11px]" textAnchor="middle">
-          {xs.filter((m) => m % labelStep === 0).map((m) => (
-            <text key={`x${m}`} x={MARGIN.left + m * perMeter} y={MARGIN.top - 8}>{m}</text>
-          ))}
-          {ys.filter((m) => m % labelStep === 0).map((m) => (
-            <text key={`y${m}`} x={MARGIN.left - 8} y={MARGIN.top + m * perMeter + 4} textAnchor="end">{m}</text>
-          ))}
-          <text x={MARGIN.left + STAGE_W / 2} y={MARGIN.top + stageH + 30} className="text-sm font-medium">Publik</text>
-        </g>
         {previous && dancers.map((d) => {
           const dragging = dotDrag?.id === d.id || waypointDrag?.id === d.id;
           const data = dragging ? pathData(previous[d.id], waypointsOf(d.id), spot(d.id), stageH) : restingPaths?.get(d.id);
@@ -282,22 +254,7 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
               onPointerUp={(e) => endDotDrag(e, d.id, true)}
               onPointerCancel={(e) => endDotDrag(e, d.id, false)}
             >
-              <circle cx={cx} cy={cy} r={DOT_R} className={d.gender === "mees" ? "fill-mees" : "fill-naine"} />
-              {selected === d.id && !selectedWaypoint && <circle cx={cx} cy={cy} r={DOT_R + 4} fill="none" strokeWidth={3} className="stroke-slate-900" />}
-              <text
-                x={cx}
-                y={cy + 5}
-                textAnchor="middle"
-                fontSize={14}
-                fontWeight={600}
-                fill="white"
-                stroke="#0f172a"
-                strokeWidth={0.8}
-                paintOrder="stroke"
-                pointerEvents="none"
-              >
-                {d.label}
-              </text>
+              <DotShape cx={cx} cy={cy} gender={d.gender} label={d.label} ring={selected === d.id && !selectedWaypoint} />
             </g>
           );
         })}
@@ -334,7 +291,7 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
             </g>
           );
         })}
-      </svg>
+      </StageFrame>
     </section>
   );
 }

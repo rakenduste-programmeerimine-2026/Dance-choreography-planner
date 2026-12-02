@@ -51,7 +51,15 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
 
   return (
     <>
-      <h1 className="text-3xl font-semibold">{choreography.title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">{choreography.title}</h1>
+        <Link
+          href={`/choreographies/${choreography.id}/play`}
+          className="rounded-full border border-slate-900 bg-slate-900 px-5 py-1.5 font-medium text-white hover:bg-slate-700"
+        >
+          Esita
+        </Link>
+      </div>
       <ScenePanel choreographyId={choreography.id} scenes={scenes.map(({ id, name, transition_seconds }) => ({ id, name, transitionSeconds: transition_seconds }))} selectedId={scene.id} />
       <StageEditor
         key={scene.id}
