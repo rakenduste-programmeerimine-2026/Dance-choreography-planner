@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useRef, useState, useTransition } from "react";
-import { sceneNameError } from "@/lib/scenes";
-import { addScene, deleteScene, renameScene, reorderScenes, type SaveResult } from "./actions";
+import { parseTransitionSeconds, sceneNameError } from "@/lib/scenes";
+import { addScene, deleteScene, renameScene, reorderScenes, setTransitionDuration, type SaveResult } from "./actions";
 import { SaveStatus, type SaveState } from "./save-status";
 
-type Scene = { id: string; name: string };
+type Scene = { id: string; name: string; transitionSeconds: number };
 type Props = { choreographyId: string; scenes: Scene[]; selectedId: string };
 
 export function ScenePanel({ choreographyId, scenes, selectedId }: Props) {
@@ -51,6 +51,9 @@ export function ScenePanel({ choreographyId, scenes, selectedId }: Props) {
   const rename = (scene: Scene, name: string) =>
     save(shown.map((s) => (s.id === scene.id ? { ...s, name } : s)), () => renameScene(scene.id, name));
 
+  const setDuration = (scene: Scene, seconds: number) =>
+    save(shown.map((s) => (s.id === scene.id ? { ...s, transitionSeconds: seconds } : s)), () => setTransitionDuration(scene.id, seconds));
+
   function remove(scene: Scene) {
     if (!confirm(`Kustutan stseeni ${scene.name}?`)) return;
     save(shown.filter((s) => s.id !== scene.id), () => deleteScene(scene.id));
@@ -73,6 +76,7 @@ export function ScenePanel({ choreographyId, scenes, selectedId }: Props) {
             last={i === shown.length - 1}
             only={shown.length === 1}
             onRename={rename}
+            onDuration={setDuration}
             onMove={(by) => move(i, by)}
             onDelete={remove}
           />
@@ -102,11 +106,12 @@ type RowProps = {
   last: boolean;
   only: boolean;
   onRename: (scene: Scene, name: string) => void;
+  onDuration: (scene: Scene, seconds: number) => void;
   onMove: (by: -1 | 1) => void;
   onDelete: (scene: Scene) => void;
 };
 
-function SceneRow({ scene, selected, disabled, first, last, only, onRename, onMove, onDelete }: RowProps) {
+function SceneRow({ scene, selected, disabled, first, last, only, onRename, onDuration, onMove, onDelete }: RowProps) {
   const [draft, setDraft] = useState(scene.name);
   const [nameMessage, setNameMessage] = useState<string | null>(null);
   // Follow the shown name, so a failed save puts the stored name back in the input.
@@ -122,6 +127,22 @@ function SceneRow({ scene, selected, disabled, first, last, only, onRename, onMo
     const message = sceneNameError(name);
     setNameMessage(message);
     if (!message) onRename(scene, name);
+  }
+
+  const [durationDraft, setDurationDraft] = useState(String(scene.transitionSeconds));
+  const [durationMessage, setDurationMessage] = useState<string | null>(null);
+  // Follow the shown value, so a failed save puts the stored duration back in the input.
+  const [shownDuration, setShownDuration] = useState(scene.transitionSeconds);
+  if (scene.transitionSeconds !== shownDuration) {
+    setShownDuration(scene.transitionSeconds);
+    setDurationDraft(String(scene.transitionSeconds));
+  }
+
+  function confirmDuration() {
+    const parsed = parseTransitionSeconds(durationDraft);
+    setDurationMessage("error" in parsed ? parsed.error : null);
+    if ("error" in parsed || parsed.value === scene.transitionSeconds) return;
+    onDuration(scene, parsed.value);
   }
 
   const button = "rounded-full border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-50";
@@ -148,6 +169,24 @@ function SceneRow({ scene, selected, disabled, first, last, only, onRename, onMo
           className="w-56 rounded border border-slate-300 px-2 py-1"
         />
       </label>
+      {!first && (
+        <label className="flex items-center gap-2 text-sm">
+          Üleminek (s)
+          <input
+            type="number"
+            min={0.5}
+            max={60}
+            step={0.5}
+            value={durationDraft}
+            disabled={disabled}
+            onChange={(e) => setDurationDraft(e.target.value)}
+            onBlur={confirmDuration}
+            onKeyDown={(e) => e.key === "Enter" && confirmDuration()}
+            aria-invalid={durationMessage !== null}
+            className="w-20 rounded border border-slate-300 px-2 py-1"
+          />
+        </label>
+      )}
       <button type="button" onClick={() => onMove(-1)} disabled={disabled || first} className={button}>
         Üles
       </button>
@@ -163,6 +202,7 @@ function SceneRow({ scene, selected, disabled, first, last, only, onRename, onMo
         Kustuta
       </button>
       {nameMessage && <p role="alert" className="w-full text-sm text-red-700">{nameMessage}</p>}
+      {durationMessage && <p role="alert" className="w-full text-sm text-red-700">{durationMessage}</p>}
     </li>
   );
 }

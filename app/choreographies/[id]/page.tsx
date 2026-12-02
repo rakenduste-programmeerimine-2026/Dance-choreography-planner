@@ -33,7 +33,7 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
   // RLS returns only the signed-in user's choreography, so another user's id is a 404.
   const { data: choreography, error } = await supabase
     .from("choreographies")
-    .select("id, title, stage_width_m, stage_depth_m, dancers, scenes (id, name, sort_order, positions)")
+    .select("id, title, stage_width_m, stage_depth_m, dancers, scenes (id, name, sort_order, transition_seconds, positions)")
     .eq("id", id)
     .order("sort_order", { referencedTable: "scenes" })
     .maybeSingle();
@@ -52,7 +52,7 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
   return (
     <>
       <h1 className="text-3xl font-semibold">{choreography.title}</h1>
-      <ScenePanel choreographyId={choreography.id} scenes={scenes.map(({ id, name }) => ({ id, name }))} selectedId={scene.id} />
+      <ScenePanel choreographyId={choreography.id} scenes={scenes.map(({ id, name, transition_seconds }) => ({ id, name, transitionSeconds: transition_seconds }))} selectedId={scene.id} />
       <StageEditor
         key={scene.id}
         sceneId={scene.id}
