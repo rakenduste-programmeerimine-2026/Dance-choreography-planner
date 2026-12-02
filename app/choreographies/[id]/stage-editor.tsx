@@ -12,6 +12,8 @@ type Props = { sceneId: string; widthM: number; depthM: number; dancers: Dancer[
 const STAGE_W = 1000;
 const MARGIN = { left: 36, top: 24, right: 12, bottom: 44 };
 const DOT_R = 18;
+// Finger jitter on a tap is a few pixels; below this the gesture is a selection, not a move.
+const DRAG_THRESHOLD_PX = 4;
 
 export function StageEditor({ sceneId, widthM, depthM, dancers, positions }: Props) {
   // Shows a move at once; falls back to the server's positions when the save ends, so a failed save shows what is stored.
@@ -20,7 +22,12 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions }: Pro
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
   const lastFailed = useRef<(() => void) | null>(null);
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  // offset: where inside the dot it was grabbed, so a grab off-centre does not make the dot jump.
+  // moved: false until the pointer travels past a small threshold, so a tap only selects.
+  const [drag, setDrag] = useState<{
+    id: string; pointerId: number; x: number; y: number; dx: number; dy: number;
+    startX: number; startY: number; moved: boolean;
+  } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   // Not saved: it is a view option, and playback has its own default.
   const [grid, setGrid] = useState(true);
@@ -60,10 +67,12 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions }: Pro
   }
 
   function endDrag(e: React.PointerEvent<SVGGElement>, id: string, commit: boolean) {
+    // Another finger's pointer ending must not cancel this drag.
+    if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     const final = drag;
     setDrag(null);
-    if (!commit || !final || final.id !== id) return;
+    if (!commit || !final.moved) return;
     const current = shown[id];
     if (current.x === final.x && current.y === final.y) return;
     const next = movePosition(shown, id, final);
@@ -126,15 +135,23 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions }: Pro
               style={{ touchAction: "none", cursor: locked ? "default" : "grab" }}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                // A second finger on another dot is ignored while a drag is active.
+                if (drag) return;
                 setSelected(d.id);
                 if (locked) return;
+                const f = toFraction(e.clientX, e.clientY);
                 e.currentTarget.setPointerCapture(e.pointerId);
-                setDrag({ id: d.id, x: p.x, y: p.y });
+                setDrag({
+                  id: d.id, pointerId: e.pointerId, x: p.x, y: p.y,
+                  dx: f ? p.x - f.x : 0, dy: f ? p.y - f.y : 0,
+                  startX: e.clientX, startY: e.clientY, moved: false,
+                });
               }}
               onPointerMove={(e) => {
-                if (drag?.id !== d.id) return;
+                if (drag?.id !== d.id || drag.pointerId !== e.pointerId) return;
+                if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < DRAG_THRESHOLD_PX) return;
                 const f = toFraction(e.clientX, e.clientY);
-                if (f) setDrag({ id: d.id, ...f });
+                if (f) setDrag({ ...drag, x: clampUnit(f.x + drag.dx), y: clampUnit(f.y + drag.dy), moved: true });
               }}
               onPointerUp={(e) => endDrag(e, d.id, true)}
               onPointerCancel={(e) => endDrag(e, d.id, false)}
