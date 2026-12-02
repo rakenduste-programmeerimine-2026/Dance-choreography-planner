@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/choreography-input";
 import { firstFreeSlot, isDancer, isDancerList, labelError, MAX_DANCERS, nextLabel, type Dancer } from "@/lib/dancers";
-import { isPositions, movePosition } from "@/lib/positions";
+import { clearWaypoints, isPositions, movePosition } from "@/lib/positions";
+import { isUuidList, sceneNameError } from "@/lib/scenes";
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
@@ -117,6 +118,78 @@ export async function moveDancer(sceneId: unknown, dancerId: unknown, x: unknown
 
   const { data, error } = await supabase.from("scenes").update({ positions: next }).eq("id", sceneId).select("id");
   if (error || data.length === 0) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+export async function addScene(choreographyId: unknown, sceneId: unknown): Promise<SaveResult> {
+  if (!isUuid(choreographyId) || !isUuid(sceneId)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  // RLS returns only scenes of the caller's choreographies.
+  const { data: scenes } = await supabase
+    .from("scenes")
+    .select("id, sort_order, positions")
+    .eq("choreography_id", choreographyId)
+    .order("sort_order");
+  if (!scenes || scenes.length === 0) return FAILED;
+  // A retry of an add whose response was lost: the scene is already there.
+  if (scenes.some((s) => s.id === sceneId)) return { ok: true };
+  const last = scenes[scenes.length - 1];
+  if (!isPositions(last.positions)) return FAILED;
+
+  const { error } = await supabase.from("scenes").insert({
+    id: sceneId,
+    choreography_id: choreographyId,
+    sort_order: last.sort_order + 1,
+    name: `Stseen ${scenes.length + 1}`,
+    positions: clearWaypoints(last.positions),
+  });
+  if (error) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+export async function renameScene(sceneId: unknown, name: unknown): Promise<SaveResult> {
+  if (!isUuid(sceneId) || typeof name !== "string") return FAILED;
+  const error = sceneNameError(name);
+  if (error) return { ok: false, error };
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  const { data, error: dbError } = await supabase
+    .from("scenes")
+    .update({ name: name.trim() })
+    .eq("id", sceneId)
+    .select("id");
+  if (dbError || data.length === 0) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+// sceneIds is the full new order; the database function checks it matches the choreography's scenes.
+export async function reorderScenes(choreographyId: unknown, sceneIds: unknown): Promise<SaveResult> {
+  if (!isUuid(choreographyId) || !isUuidList(sceneIds)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  const { error } = await supabase.rpc("reorder_scenes", {
+    p_choreography_id: choreographyId,
+    p_scene_ids: sceneIds,
+  });
+  if (error) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteScene(sceneId: unknown): Promise<SaveResult> {
+  if (!isUuid(sceneId)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  const { error } = await supabase.rpc("delete_scene", { p_scene_id: sceneId });
+  if (error) return FAILED;
   refresh();
   return { ok: true };
 }

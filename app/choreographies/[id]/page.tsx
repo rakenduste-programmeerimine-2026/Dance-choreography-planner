@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/choreography-input";
 import { isDancerList } from "@/lib/dancers";
 import { isPositions } from "@/lib/positions";
 import { DancerPanel } from "./dancer-panel";
+import { ScenePanel } from "./scene-panel";
 import { StageEditor } from "./stage-editor";
 
 export default function Page({ params, searchParams }: PageProps<"/choreographies/[id]">) {
@@ -48,6 +49,7 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
   return (
     <>
       <h1 className="text-3xl font-semibold">{choreography.title}</h1>
+      <ScenePanel choreographyId={choreography.id} scenes={scenes.map(({ id, name }) => ({ id, name }))} selectedId={scene.id} />
       <StageEditor
         key={scene.id}
         sceneId={scene.id}
