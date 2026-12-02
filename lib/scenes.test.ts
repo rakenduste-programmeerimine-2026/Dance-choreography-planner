@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUuidList, sceneNameError } from "./scenes";
+import { isTransitionSeconds, isUuidList, parseTransitionSeconds, sceneNameError } from "./scenes";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -26,5 +26,22 @@ describe("isUuidList", () => {
     for (const bad of [null, "x", { 0: id(1) }, [id(1), "nope"], [id(1), 2], [id(1), id(1)]]) {
       expect(isUuidList(bad)).toBe(false);
     }
+  });
+});
+
+describe("transition seconds", () => {
+  it("accepts numbers from 0.5 to 60", () => {
+    for (const ok of [0.5, 4, 59.5, 60]) expect(isTransitionSeconds(ok)).toBe(true);
+  });
+
+  it("rejects out-of-range, non-finite and non-number values", () => {
+    for (const bad of [0, 0.4, 60.5, -1, NaN, Infinity, "4", null, undefined]) {
+      expect(isTransitionSeconds(bad)).toBe(false);
+    }
+  });
+
+  it("parses input text into a value or an Estonian error", () => {
+    expect(parseTransitionSeconds(" 2.5 ")).toEqual({ value: 2.5 });
+    for (const bad of ["", "  ", "abc", "0", "61"]) expect(parseTransitionSeconds(bad)).toHaveProperty("error");
   });
 });

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/choreography-input";
 import { firstFreeSlot, isDancer, isDancerList, labelError, MAX_DANCERS, nextLabel, type Dancer } from "@/lib/dancers";
 import { clearWaypoints, isPositions, isWaypointList, movePosition, setWaypoints } from "@/lib/positions";
-import { isUuidList, sceneNameError } from "@/lib/scenes";
+import { isTransitionSeconds, isUuidList, sceneNameError } from "@/lib/scenes";
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
@@ -208,6 +208,23 @@ export async function saveWaypoints(sceneId: unknown, dancerId: unknown, waypoin
   if (!next) return FAILED;
 
   const { data, error } = await supabase.from("scenes").update({ positions: next }).eq("id", sceneId).select("id");
+  if (error || data.length === 0) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+export async function setTransitionDuration(sceneId: unknown, seconds: unknown): Promise<SaveResult> {
+  if (!isUuid(sceneId) || !isTransitionSeconds(seconds)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  // The first scene has no transition, so its duration is never set.
+  const { data, error } = await supabase
+    .from("scenes")
+    .update({ transition_seconds: seconds })
+    .eq("id", sceneId)
+    .gt("sort_order", 0)
+    .select("id");
   if (error || data.length === 0) return FAILED;
   refresh();
   return { ok: true };
