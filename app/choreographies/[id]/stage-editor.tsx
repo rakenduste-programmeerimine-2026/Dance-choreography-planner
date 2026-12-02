@@ -42,7 +42,8 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
   const [waypointDrag, setWaypointDrag] = useState<WaypointDrag | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedWaypoint, setSelectedWaypoint] = useState<{ id: string; index: number } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The dancer whose click was refused for being at the waypoint limit; the note shows only while that dancer is selected and still full.
+  const [limitHit, setLimitHit] = useState<string | null>(null);
   // Not saved: it is a view option, and playback has its own default.
   const [grid, setGrid] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -131,10 +132,9 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
     if (!from || !current || !f || locked) return;
     const result = insertWaypoint(from, current.waypoints, current, f);
     if (!result) {
-      if (current.waypoints.length >= MAX_WAYPOINTS) setNotice(`Teel võib olla kuni ${MAX_WAYPOINTS} punkti`);
+      if (current.waypoints.length >= MAX_WAYPOINTS) setLimitHit(dancer.id);
       return;
     }
-    setNotice(null);
     setSelected(dancer.id);
     setSelectedWaypoint({ id: dancer.id, index: result.index });
     commitWaypoints(dancer.id, result.waypoints);
@@ -196,7 +196,9 @@ export function StageEditor({ sceneId, widthM, depthM, dancers, positions, previ
           <SaveStatus state={state} error={error} onRetry={() => lastFailed.current?.()} />
         </div>
       </div>
-      {notice && <p className="text-sm text-slate-600">{notice}</p>}
+      {limitHit && limitHit === selected && (shown[limitHit]?.waypoints.length ?? 0) >= MAX_WAYPOINTS && (
+        <p className="text-sm text-slate-600">Teel võib olla kuni {MAX_WAYPOINTS} punkti</p>
+      )}
       <svg
         ref={svgRef}
         viewBox={`0 0 ${MARGIN.left + STAGE_W + MARGIN.right} ${MARGIN.top + stageH + MARGIN.bottom}`}

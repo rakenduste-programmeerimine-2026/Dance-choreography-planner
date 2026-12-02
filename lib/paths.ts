@@ -124,7 +124,8 @@ export function nearestOnPath(path: Path, target: Point): { point: Point; u: num
   return best;
 }
 
-// Adds a waypoint on the path nearest `target`, in path order, so the curve keeps its shape.
+// Adds a waypoint on the path nearest `target`, in path order. It sits on the curve as drawn, so the path stays close to
+// where it was; adding a point still shifts the Catmull-Rom tangents a little.
 // Null when the dancer does not move (no path to click) or the path already has the most waypoints.
 export function insertWaypoint(
   from: Point,
