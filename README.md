@@ -219,11 +219,11 @@ Not done, by agreement: sharing a choreography, video export, music sync, multi-
 
 Known limitations:
 
-- Production runs an older build: Vercel deploys from the fork `W1ttyRat/Dance-choreography-planner`, whose main was behind this repository's main. Sync the fork and apply pending migrations (the steps in the deployment section), then verify sign-in and one full flow on production.
+- Production runs an older build (checked 2026-12-02: the fork's main was behind this repository's main): Vercel deploys from the fork `W1ttyRat/Dance-choreography-planner`, whose main was behind this repository's main. Sync the fork and apply pending migrations (the steps in the deployment section), then verify sign-in and one full flow on production.
 - The free Supabase plan has no automatic backups, and free projects pause after about a week without activity. The app has no export.
 - Closing the tab while "Salvestan…" is shown loses that one edit; two tabs editing the same choreography are last write wins.
 - Touch input uses pointer events but was not tested on a touch device.
-- Moving a dancer while another change to the same scene is being saved can lose one of the two writes (last write wins).
+- The stage editor and the dancer panel save separately, so an edit in one while the other is still saving the same scene can lose one of the two changes. Edits within the stage editor itself are blocked while a save runs.
 - Playback smoothness was not measured on slow devices.
 
 ## Team
