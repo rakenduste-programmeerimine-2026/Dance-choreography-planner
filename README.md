@@ -20,7 +20,7 @@ Not in scope: sharing a choreography, video export, music sync and multi-user ed
 
 ## Success criterion
 
-A user creates a choreography of several scenes, sets the dancers' movement paths and watches the whole choreography as one continuous animation. This is being confirmed with the contact person, a choreography student and dance coach.
+A user creates a choreography of several scenes, sets the dancers' movement paths and watches the whole choreography as one continuous animation. The contact person, a choreography student and dance coach, confirmed it in the user test (see "User test and feedback").
 
 ## Setup
 
@@ -168,12 +168,59 @@ npm run test:e2e
 npx supabase gen types typescript --local > lib/supabase/database.types.ts
 ```
 
-Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the Playwright tests pass. `e2e/main-flow.spec.ts` covers the main flow: create a choreography, add four dancers (two `mees`, two `naine`), place them, add a second scene, move dancers, add a waypoint, set a duration, reload to check it saved, then play and check the dots end at the second scene's positions. `e2e/smoke.spec.ts` checks the sign-in redirects. Vitest: 61 tests pass, including the position guards, moves and waypoint replacement in `lib/positions.test.ts`, the scene name, id-list and transition duration guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline, waypoint insertion in path order, the playback positions: every dancer on their next spot when each transition ends, stay-put). More results will be listed here as more tests land.
+Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the Playwright tests pass. `e2e/main-flow.spec.ts` covers the main flow: create a choreography, add four dancers (two `mees`, two `naine`), place them, add a second scene, move dancers, add a waypoint, set a duration, reload to check it saved, then play and check the dots end at the second scene's positions. `e2e/smoke.spec.ts` checks the sign-in redirects. Vitest: 61 tests pass, including the position guards, moves and waypoint replacement in `lib/positions.test.ts`, the scene name, id-list and transition duration guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline, waypoint insertion in path order, the playback positions: every dancer on their next spot when each transition ends, stay-put). CI passes on main (lint, typecheck, Vitest, pgTAP and Playwright).
+
+## User test and feedback
+
+The user test was held on 2026-12-02 with the contact person, a choreography student and dance coach. No recording, link to a recording or contact details are stored in this repository.
+
+| Question | Result |
+|---|---|
+| Built a choreography of at least three scenes? | Yes |
+| Set the dancers' movement paths between scenes? | Yes |
+| Played it, and understood the animation? | Yes |
+| Managed without help? | Yes, alone |
+| Liked most | Adding the dancers' movements between scenes |
+| Confusing or annoying | Nothing |
+| Slow, broken or unclear | Nothing, everything worked |
+| Missing for real use | Only saving work with high numbers; nothing else |
+| Would use it for a real dance? | Yes, the contact already wants to use it |
+
+The success criterion is met: the contact created a choreography of several scenes, set the movement paths and watched it as one animation.
+
+## Improvement and follow-up
+
+The contact's first requested change: choose the shape of a dancer instead of a dot, for example a U or a V. Today every dancer is a circle in the gender color with a short label.
+
+This is a justified follow-up, not part of the three agreed features, and it is handled as a separate M4 issue. It touches the stage editor, the playback view and the dancer data: dancers are stored as JSON `{ id, label, gender }`, so a shape field needs no database migration, but the type guards in `lib/dancers.ts` and the dancer panel change. Sharing and video export stay later follow-ups without a milestone.
+
+## Requirements status
+
+| Requirement | Status |
+|---|---|
+| Feature 1: choreographies, dancers, scenes, placing dancers | Done |
+| Feature 2: paths with waypoints and transition duration | Done |
+| Feature 3: playback as one animation | Done |
+| A user can never read or change another user's choreography | Done, shown by the pgTAP tests (54) |
+| Every dancer arrives at their next position when the transition ends | Done, shown by the Vitest tests and the Playwright main flow |
+| Lint, typecheck and all tests pass in CI | Done, CI is green on main |
+| The contact builds a choreography of at least three scenes with paths and plays it | Done, in the user test |
+| All three features work on the production Vercel deployment with the hosted Supabase project | To be confirmed by the team |
+
+Not done, by agreement: sharing a choreography, video export, music sync, multi-user editing and a phone layout. The shape of a dancer (above) is the first follow-up.
+
+Known limitations:
+
+- Touch input uses pointer events but was not tested on a touch device.
+- Moving a dancer while another change to the same scene is being saved can lose one of the two writes (last write wins).
+- Playback smoothness was not measured on slow devices.
 
 ## Team
 
-| Member | GitHub | Role |
-|---|---|---|
-| Tanel Metshein | W1ttyRat | DB & quality |
-| Gert Matthias Eljas | GertMatthias | FE & UX |
-| Argo Luur | argoluur | BE & security |
+Everyone worked from their own GitHub account on their own issues, and teammates reviewed each other's pull requests.
+
+| Member | GitHub | Role | Issues |
+|---|---|---|---|
+| Tanel Metshein | W1ttyRat | DB & quality | #3 CI, #4 database schema, RLS, functions and pgTAP tests, #6 deployment and its documentation, #13 transition duration, #15 Playwright main flow |
+| Gert Matthias Eljas | GertMatthias | FE & UX | #1 project rules and README, #7 choreography list, #9 stage editor, #12 path editing, #14 playback, #16 this documentation |
+| Argo Luur | argoluur | BE & security | #2 scaffold, #5 Google sign-in, #8 dancers, #10 scenes, #11 path geometry and timeline |
