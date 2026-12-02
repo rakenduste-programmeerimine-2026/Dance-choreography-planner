@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/choreography-input";
 import { firstFreeSlot, isDancer, isDancerList, labelError, MAX_DANCERS, nextLabel, type Dancer } from "@/lib/dancers";
-import { clearWaypoints, isPositions, movePosition } from "@/lib/positions";
+import { clearWaypoints, isPositions, isWaypointList, movePosition, setWaypoints } from "@/lib/positions";
 import { isUuidList, sceneNameError } from "@/lib/scenes";
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
@@ -190,6 +190,25 @@ export async function deleteScene(sceneId: unknown): Promise<SaveResult> {
 
   const { error } = await supabase.rpc("delete_scene", { p_scene_id: sceneId });
   if (error) return FAILED;
+  refresh();
+  return { ok: true };
+}
+
+// Replaces one dancer's whole waypoint list in one scene, so a stale client cannot overwrite other dancers' paths.
+export async function saveWaypoints(sceneId: unknown, dancerId: unknown, waypoints: unknown): Promise<SaveResult> {
+  if (!isUuid(sceneId) || !isUuid(dancerId) || !isWaypointList(waypoints)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { ok: false, error: "Palun logi sisse" };
+
+  // RLS returns only scenes of the caller's choreographies.
+  const { data: scene } = await supabase.from("scenes").select("sort_order, positions").eq("id", sceneId).maybeSingle();
+  // The first scene has no previous scene, so it has no paths.
+  if (!scene || scene.sort_order === 0 || !isPositions(scene.positions)) return FAILED;
+  const next = setWaypoints(scene.positions, dancerId, waypoints);
+  if (!next) return FAILED;
+
+  const { data, error } = await supabase.from("scenes").update({ positions: next }).eq("id", sceneId).select("id");
+  if (error || data.length === 0) return FAILED;
   refresh();
   return { ok: true };
 }

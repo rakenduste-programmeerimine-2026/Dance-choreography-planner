@@ -45,6 +45,9 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
   const scenes = choreography.scenes;
   const scene = scenes.find((s) => s.id === sceneParam) ?? scenes[0];
   if (!isPositions(scene.positions)) notFound();
+  // Paths run from the previous scene; the first scene has none.
+  const sceneIndex = scenes.indexOf(scene);
+  const previous = sceneIndex > 0 ? scenes[sceneIndex - 1].positions : null;
 
   return (
     <>
@@ -57,6 +60,7 @@ async function Editor({ params, searchParams }: PageProps<"/choreographies/[id]"
         depthM={choreography.stage_depth_m}
         dancers={choreography.dancers}
         positions={scene.positions}
+        previousPositions={isPositions(previous) ? previous : null}
       />
       <DancerPanel choreographyId={choreography.id} sceneId={scene.id} dancers={choreography.dancers} />
     </>

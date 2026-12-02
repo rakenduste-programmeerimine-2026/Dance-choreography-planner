@@ -117,6 +117,10 @@ The scene panel above the stage lists the scenes in order. "Vali" links to `?sce
 
 `lib/paths.ts` holds the pure path and timeline functions (no React or DOM). `buildPath(from, waypoints, to)` drops any point within 1e-9 of the point before it; one point left means the dancer stays put, two points a straight line, and more a centripetal Catmull-Rom curve (alpha 0.5) with phantom end points `2·P0 − P1` and `2·Pn − Pn−1`. `pointAt(path, t)` returns the position at time fraction `t`, parameterized by arc length so the dancer moves at constant speed. `frameAt(transitions, start, elapsed)` turns playback time into the scenes to interpolate between: from start scene K, a 1 s hold (`HOLD_SECONDS`), the transition to K+1 over its `transition_seconds`, another hold, and so on, ending on the last scene. `timelineDuration` gives the total length.
 
+### Path editing
+
+In every scene after the first, the stage draws each dancer's path from their spot in the previous scene (a thin, semi-transparent line in the gender color, built with `buildPath`); the first scene shows no paths, and a dancer who does not move has no path. Click or tap a path to add a waypoint on it, in path order (`insertWaypoint` in `lib/paths.ts` snaps the new point to the nearest spot on the curve, so the shape does not change). Selecting a dancer shows that dancer's waypoints as handles: drag one to move it, or select it and press "Kustuta punkt" or the Delete key to remove it. A path takes at most 20 waypoints. Each edit saves on pointer up through `saveWaypoints`, which replaces one dancer's waypoint list in one scene and refuses the first scene. Moving a dancer keeps their waypoints, and the path follows the dot. Edits use the stage's save state and are blocked while a save runs or has failed.
+
 ### Scripts
 
 | Script | What it runs |
@@ -160,7 +164,7 @@ npm run test:e2e
 npx supabase gen types typescript --local > lib/supabase/database.types.ts
 ```
 
-Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 46 tests pass, including the position guards and moves in `lib/positions.test.ts`, the scene name and id-list guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline). More results will be listed here as more tests land.
+Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 55 tests pass, including the position guards, moves and waypoint replacement in `lib/positions.test.ts`, the scene name and id-list guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline), and waypoint insertion in path order in `lib/paths.test.ts`. More results will be listed here as more tests land.
 
 ## Team
 
