@@ -183,7 +183,7 @@ The user test was held on 2026-12-02 with the contact person, a choreography stu
 | Liked most | Adding the dancers' movements between scenes |
 | Confusing or annoying | Nothing |
 | Slow, broken or unclear | Nothing, everything worked |
-| Missing for real use | Only saving work with high numbers; nothing else |
+| Missing for real use | Saving work when the numbers are high (large choreographies); nothing else. See "Saving and capacity" below |
 | Would use it for a real dance? | Yes, the contact already wants to use it |
 
 The success criterion is met: the contact created a choreography of several scenes, set the movement paths and watched it as one animation.
@@ -205,12 +205,17 @@ This is a justified follow-up, not part of the three agreed features, and it is 
 | Every dancer arrives at their next position when the transition ends | Done, shown by the Vitest tests and the Playwright main flow |
 | Lint, typecheck and all tests pass in CI | Done, CI is green on main |
 | The contact builds a choreography of at least three scenes with paths and plays it | Done, in the user test |
-| All three features work on the production Vercel deployment with the hosted Supabase project | To be confirmed by the team |
+| All three features work on the production Vercel deployment with the hosted Supabase project | Not confirmed: production still runs an older build until the fork is synced (see Known limitations) |
 
 Not done, by agreement: sharing a choreography, video export, music sync, multi-user editing and a phone layout. The shape of a dancer (above) is the first follow-up.
 
+Saving and capacity: every edit is written to Postgres when it completes, and "Salvestatud" shows only after the database confirms it. A failed write shows "Salvestamine ebaõnnestus" with a retry button. Multi-row changes run as one database function, so they happen fully or not at all, and row-level security limits each user to their own data. The app sets no limit on the number of choreographies. Per choreography the limits are 30 dancers and 20 waypoints per path. The database size is the only global limit: the Supabase free plan has 500 MB. This is an estimate, not a measurement: a realistic choreography is about 30–50 KB, so about 10,000 fit. If "high numbers" meant more than 30 dancers, that is a rule change and a follow-up.
+
 Known limitations:
 
+- Production runs an older build: Vercel deploys from the fork `W1ttyRat/Dance-choreography-planner`, whose main was behind this repository's main. Sync the fork and apply pending migrations (the steps in the deployment section), then verify sign-in and one full flow on production.
+- The free Supabase plan has no automatic backups, and free projects pause after about a week without activity. The app has no export.
+- Closing the tab while "Salvestan…" is shown loses that one edit; two tabs editing the same choreography are last write wins.
 - Touch input uses pointer events but was not tested on a touch device.
 - Moving a dancer while another change to the same scene is being saved can lose one of the two writes (last write wins).
 - Playback smoothness was not measured on slow devices.
