@@ -183,7 +183,7 @@ The user test was held on 2026-12-02 with the contact person, a choreography stu
 | Liked most | Adding the dancers' movements between scenes |
 | Confusing or annoying | Nothing |
 | Slow, broken or unclear | Nothing, everything worked |
-| Missing for real use | Saving work when the numbers are high (large choreographies); nothing else. See "Saving and capacity" below |
+| Missing for real use | Saving work with high numbers; nothing else. See "Saving and capacity" below |
 | Would use it for a real dance? | Yes, the contact already wants to use it |
 
 The success criterion is met: the contact created a choreography of several scenes, set the movement paths and watched it as one animation.
@@ -209,7 +209,13 @@ This is a justified follow-up, not part of the three agreed features, and it is 
 
 Not done, by agreement: sharing a choreography, video export, music sync, multi-user editing and a phone layout. The shape of a dancer (above) is the first follow-up.
 
-Saving and capacity: every edit is written to Postgres when it completes, and "Salvestatud" shows only after the database confirms it. A failed write shows "Salvestamine ebaõnnestus" with a retry button. Multi-row changes run as one database function, so they happen fully or not at all, and row-level security limits each user to their own data. The app sets no limit on the number of choreographies. Per choreography the limits are 30 dancers and 20 waypoints per path. The database size is the only global limit: the Supabase free plan has 500 MB. This is an estimate, not a measurement: a realistic choreography is about 30–50 KB, so about 10,000 fit. If "high numbers" meant more than 30 dancers, that is a rule change and a follow-up.
+### Saving and capacity
+
+**Is a choreography saved safely?** Yes. Every completed edit (a dancer dropped, a name confirmed, a waypoint moved) is written straight to Postgres. "Salvestatud" appears only after the database has confirmed the write. If a write fails, the app shows "Salvestamine ebaõnnestus" with "Proovi uuesti" and blocks further edits until the save succeeds, so a failed save is never silent. Changes that touch several rows (adding or deleting a dancer, reordering or deleting scenes) run as one database function and either fully happen or do not happen at all. Row-level security gives each user access to their own choreographies only. This is covered by the pgTAP tests (54) and by the Playwright flow, which reloads the page and checks that everything was saved.
+
+**How many choreographies can one user save?** The app sets no limit on the number of choreographies, scenes or users. The limits are per choreography (30 dancers, 20 waypoints per path) and the size of the database. The Supabase free plan includes 500 MB. These sizes are estimates, not measurements: a typical choreography (15 dancers, 10 scenes, a few waypoints) takes about 30–50 KB, so roughly 10,000 fit. A choreography at every limit takes about 500 KB, so roughly 1,000 of those fit. For one user this is effectively unlimited.
+
+**The user test remark "saving work with high numbers"** is recorded as the contact said it. If it means more than 30 dancers, that is a rule change and a separate follow-up.
 
 Known limitations:
 
