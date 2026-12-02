@@ -109,6 +109,10 @@ Each title in the list opens `/choreographies/[id]`. Its dancer panel adds a dan
 
 The page shows the stage above the dancer panel, for the shown scene: an SVG with the stage's aspect ratio, "Publik" along the bottom edge, meter labels on the top and left edges (every 1 m up to 20 m wide, every 5 m beyond), a `slate-50` background and a 1 m `slate-300` grid. The "Ruudustik" checkbox hides the grid; it is on by default and not saved. Dots use the gender colors with a white label and thin dark outline, and a selected dot gets a dark ring. Dots drag with pointer events (mouse and touch), are clamped to the stage and save on pointer up through `moveDancer`, which sends only that dancer's new spot so waypoints and other dancers are never overwritten. The stage has its own save state ("Salvestatud", "Salvestan…", "Salvestamine ebaõnnestus" with "Proovi uuesti"), and dragging is blocked while a save runs or has failed. Position type guards and helpers are in `lib/positions.ts`.
 
+### Scenes
+
+The scene panel above the stage lists the scenes in order. "Vali" links to `?scene=<scene id>` and shows that scene on the stage; the shown scene is marked "Valitud". "Lisa stseen" appends a scene named "Stseen N" (N is the scene count plus one) with a copy of the last scene's positions and no waypoints, then shows it. The name is saved on blur or Enter, trimmed, 1–60 characters. "Üles" and "Alla" reorder through `reorder_scenes`, which clears the waypoints of scenes whose previous scene changed. "Kustuta" asks with `confirm()`, is disabled on the last remaining scene and deletes through `delete_scene`. The panel has its own save state with "Proovi uuesti", and scene edits are blocked while a save runs or has failed. The name and id-list guards are in `lib/scenes.ts`.
+
 ### Path and timing math
 
 `lib/paths.ts` holds the pure path and timeline functions (no React or DOM). `buildPath(from, waypoints, to)` drops any point within 1e-9 of the point before it; one point left means the dancer stays put, two points a straight line, and more a centripetal Catmull-Rom curve (alpha 0.5) with phantom end points `2·P0 − P1` and `2·Pn − Pn−1`. `pointAt(path, t)` returns the position at time fraction `t`, parameterized by arc length so the dancer moves at constant speed. `frameAt(transitions, start, elapsed)` turns playback time into the scenes to interpolate between: from start scene K, a 1 s hold (`HOLD_SECONDS`), the transition to K+1 over its `transition_seconds`, another hold, and so on, ending on the last scene. `timelineDuration` gives the total length.
@@ -156,7 +160,7 @@ npm run test:e2e
 npx supabase gen types typescript --local > lib/supabase/database.types.ts
 ```
 
-Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql`, 53 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 41 tests pass, including the position guards and moves in `lib/positions.test.ts` and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline). More results will be listed here as more tests land.
+Test results: the pgTAP suite (`supabase/tests/choreographies.test.sql` and `setup.test.sql`, 54 tests covering RLS, constraints, `updated_at` and the functions) and the smoke test pass. Vitest: 46 tests pass, including the position guards and moves in `lib/positions.test.ts`, the scene name and id-list guards in `lib/scenes.test.ts`, and the path and timeline rules in `lib/paths.test.ts` (endpoints within 1e-9, distance travelled within 1e-3 of t × length, stay-put and duplicate-point cases, the timeline). More results will be listed here as more tests land.
 
 ## Team
 

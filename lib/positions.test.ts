@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampUnit, isPositions, movePosition, type Positions } from "./positions";
+import { clampUnit, clearWaypoints, isPositions, movePosition, type Positions } from "./positions";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const at = (x: number, y: number, waypoints: { x: number; y: number }[] = []) => ({ x, y, waypoints });
@@ -54,5 +54,12 @@ describe("clampUnit", () => {
     expect(clampUnit(-0.2)).toBe(0);
     expect(clampUnit(1.7)).toBe(1);
     expect(clampUnit(0.4)).toBe(0.4);
+  });
+});
+
+describe("clearWaypoints", () => {
+  it("keeps every dancer's spot and empties their waypoints", () => {
+    const start: Positions = { [id(1)]: at(0.1, 0.2, [{ x: 0.3, y: 0.3 }]), [id(2)]: at(0.9, 0.9) };
+    expect(clearWaypoints(start)).toEqual({ [id(1)]: at(0.1, 0.2), [id(2)]: at(0.9, 0.9) });
   });
 });

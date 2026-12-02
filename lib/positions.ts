@@ -34,6 +34,11 @@ export function movePosition(positions: Positions, dancerId: string, point: Poin
   return { ...positions, [dancerId]: { ...current, x: point.x, y: point.y } };
 }
 
+// A new scene starts from the last scene's spots; its paths start empty because the previous scene is new.
+export function clearWaypoints(positions: Positions): Positions {
+  return Object.fromEntries(Object.entries(positions).map(([id, p]) => [id, { x: p.x, y: p.y, waypoints: [] }]));
+}
+
 export function clampUnit(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
