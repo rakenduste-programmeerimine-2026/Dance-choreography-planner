@@ -1,5 +1,5 @@
 // Pure path and timing math, kept free of React and the DOM so Vitest can test it.
-import type { Point } from "./positions";
+import { MAX_WAYPOINTS, type Point } from "./positions";
 
 export const DUPLICATE_EPSILON = 1e-9;
 export const HOLD_SECONDS = 1;
@@ -24,12 +24,17 @@ function mix(a: Point, b: Point, wa: number, wb: number): Point {
 
 // Equal neighbours would give zero-length knot intervals and divide by zero in Catmull-Rom.
 export function dedupePoints(points: Point[]): Point[] {
-  const result: Point[] = [];
-  for (const point of points) {
-    const last = result[result.length - 1];
-    if (!last || distance(last, point) > DUPLICATE_EPSILON) result.push(point);
-  }
-  return result;
+  return keptIndices(points).map((i) => points[i]);
+}
+
+// Indices into `points` that survive dedupe, so a spot on the drawn path can be mapped back to the stored waypoint list.
+function keptIndices(points: Point[]): number[] {
+  const kept: number[] = [];
+  points.forEach((point, i) => {
+    const last = kept[kept.length - 1];
+    if (last === undefined || distance(points[last], point) > DUPLICATE_EPSILON) kept.push(i);
+  });
+  return kept;
 }
 
 // Point on the curve through `points` at parameter u in [0, points.length - 1];
@@ -97,6 +102,44 @@ export function pointAt(path: Path, t: number): Point {
   const span = lengths[high] - lengths[low];
   const fraction = span > 0 ? (target - lengths[low]) / span : 0;
   return curveAt(points, params[low] + (params[high] - params[low]) * fraction);
+}
+
+// The curve as a list of points, for drawing.
+export function samplePath(path: Path): Point[] {
+  return path.params.map((u) => curveAt(path.points, u));
+}
+
+// Closest spot on the drawn curve to `target`, with its curve parameter.
+export function nearestOnPath(path: Path, target: Point): { point: Point; u: number } {
+  let best = { point: path.points[0], u: 0 };
+  let bestDistance = Infinity;
+  for (const u of path.params) {
+    const point = curveAt(path.points, u);
+    const d = distance(point, target);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { point, u };
+    }
+  }
+  return best;
+}
+
+// Adds a waypoint on the path nearest `target`, in path order. It sits on the curve as drawn, so the path stays close to
+// where it was; adding a point still shifts the Catmull-Rom tangents a little.
+// Null when the dancer does not move (no path to click) or the path already has the most waypoints.
+export function insertWaypoint(
+  from: Point,
+  waypoints: Point[],
+  to: Point,
+  target: Point,
+): { waypoints: Point[]; index: number } | null {
+  if (waypoints.length >= MAX_WAYPOINTS) return null;
+  const kept = keptIndices([from, ...waypoints, to]);
+  if (kept.length < 2) return null;
+  const { point, u } = nearestOnPath(buildPath(from, waypoints, to), target);
+  // kept[segment] is the combined index of the point the new one follows, which equals the number of waypoints before it.
+  const index = kept[Math.min(kept.length - 2, Math.floor(u))];
+  return { waypoints: [...waypoints.slice(0, index), point, ...waypoints.slice(index)], index };
 }
 
 // `transitions[i]` is scene i's transition_seconds; scene 0's value is ignored.

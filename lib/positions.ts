@@ -39,6 +39,17 @@ export function clearWaypoints(positions: Positions): Positions {
   return Object.fromEntries(Object.entries(positions).map(([id, p]) => [id, { x: p.x, y: p.y, waypoints: [] }]));
 }
 
+export function isWaypointList(value: unknown): value is Point[] {
+  return Array.isArray(value) && value.length <= MAX_WAYPOINTS && value.every(isPoint);
+}
+
+// Replaces one dancer's waypoints and keeps their spot. Null when the dancer is not in the scene.
+export function setWaypoints(positions: Positions, dancerId: string, waypoints: Point[]): Positions | null {
+  const current = positions[dancerId];
+  if (!current || !isWaypointList(waypoints)) return null;
+  return { ...positions, [dancerId]: { ...current, waypoints } };
+}
+
 export function clampUnit(value: number): number {
   return Math.min(1, Math.max(0, value));
 }

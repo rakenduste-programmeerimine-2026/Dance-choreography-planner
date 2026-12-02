@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "./positions";
-import { buildPath, curveAt, dedupePoints, frameAt, HOLD_SECONDS, pointAt, timelineDuration } from "./paths";
+import { buildPath, curveAt, dedupePoints, frameAt, HOLD_SECONDS, insertWaypoint, nearestOnPath, pointAt, samplePath, timelineDuration } from "./paths";
 
 const p = (x: number, y: number): Point => ({ x, y });
 const dist = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -118,5 +118,57 @@ describe("timeline", () => {
     expect(frameAt(transitions, 1, 2.5)).toEqual({ from: 1, to: 2, t: 0.5 });
     expect(timelineDuration([4], 0)).toBe(HOLD_SECONDS);
     expect(frameAt([4], 0, 10)).toEqual({ from: 0, to: 0, t: 0 });
+  });
+});
+
+describe("insertWaypoint", () => {
+  const from = p(0.1, 0.5);
+  const to = p(0.9, 0.5);
+  const peak = p(0.5, 0.1);
+
+  it("inserts into a straight path (two points) at the clicked spot", () => {
+    const result = insertWaypoint(from, [], to, p(0.5, 0.52))!;
+    expect(result.index).toBe(0);
+    expect(result.waypoints).toHaveLength(1);
+    expect(dist(result.waypoints[0], p(0.5, 0.5))).toBeLessThan(0.01);
+  });
+
+  it("inserts in path order: a click on the first leg goes before the waypoint, on the second leg after it", () => {
+    const path = buildPath(from, [peak], to);
+    const first = insertWaypoint(from, [peak], to, pointAt(path, 0.15))!;
+    expect(first.index).toBe(0);
+    expect(first.waypoints[1]).toEqual(peak);
+    const second = insertWaypoint(from, [peak], to, pointAt(path, 0.85))!;
+    expect(second.index).toBe(1);
+    expect(second.waypoints[0]).toEqual(peak);
+  });
+
+  it("keeps the order when earlier waypoints were dropped as duplicates", () => {
+    const path = buildPath(from, [from, peak], to);
+    const result = insertWaypoint(from, [from, peak], to, pointAt(path, 0.85))!;
+    expect(result.index).toBe(2);
+    expect(result.waypoints.slice(0, 2)).toEqual([from, peak]);
+  });
+
+  it("puts the new waypoint on the existing curve, so its shape does not change", () => {
+    const path = buildPath(from, [peak], to);
+    const result = insertWaypoint(from, [peak], to, pointAt(path, 0.3))!;
+    expect(dist(nearestOnPath(path, result.waypoints[0]).point, result.waypoints[0])).toBeLessThan(1e-9);
+  });
+
+  it("returns null for a dancer who does not move and for a path with 20 waypoints", () => {
+    expect(insertWaypoint(from, [], { ...from }, p(0.1, 0.5))).toBeNull();
+    const full = Array.from({ length: 20 }, (_, i) => p(0.1 + i * 0.04, i % 2 ? 0.3 : 0.7));
+    expect(insertWaypoint(from, full, to, p(0.5, 0.5))).toBeNull();
+    expect(insertWaypoint(from, full.slice(0, 19), to, p(0.5, 0.5))).not.toBeNull();
+  });
+});
+
+describe("samplePath", () => {
+  it("starts and ends on the path's end points", () => {
+    const from = p(0.1, 0.5);
+    const points = samplePath(buildPath(from, [p(0.5, 0.1)], p(0.9, 0.5)));
+    expect(dist(points[0], from)).toBeLessThan(1e-9);
+    expect(dist(points[points.length - 1], p(0.9, 0.5))).toBeLessThan(1e-9);
   });
 });
